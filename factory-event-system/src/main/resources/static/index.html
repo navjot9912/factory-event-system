@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Factory Event Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-8 text-gray-800">Factory Event Dashboard</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4">Ingest Events</h2>
+                <textarea id="eventJson" class="w-full h-40 p-2 border rounded mb-4 font-mono text-sm" placeholder='[{"eventId": "E-1", "eventTime": "2026-01-30T10:00:00Z", "machineId": "M-001", "durationMs": 1000, "defectCount": 0}]'></textarea>
+                <button onclick="ingestEvents()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">Send Batch</button>
+                <div id="ingestResult" class="mt-4 text-sm"></div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-semibold mb-4">Machine Stats</h2>
+                <div class="space-y-4">
+                    <input id="machineId" type="text" placeholder="Machine ID (e.g. M-001)" class="w-full p-2 border rounded">
+                    <div class="flex gap-2">
+                        <input id="startTime" type="datetime-local" class="w-full p-2 border rounded">
+                        <input id="endTime" type="datetime-local" class="w-full p-2 border rounded">
+                    </div>
+                    <button onclick="getStats()" class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Get Stats</button>
+                </div>
+                <div id="statsResult" class="mt-4 p-4 bg-gray-50 rounded hidden">
+                    <p>Events: <span id="resEvents" class="font-bold"></span></p>
+                    <p>Defects: <span id="resDefects" class="font-bold"></span></p>
+                    <p>Defect Rate: <span id="resRate" class="font-bold"></span>/hr</p>
+                    <p>Status: <span id="resStatus" class="font-bold"></span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function ingestEvents() {
+            const json = document.getElementById('eventJson').value;
+            const resultDiv = document.getElementById('ingestResult');
+            try {
+                const response = await fetch('/events/batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: json
+                });
+                const data = await response.json();
+                resultDiv.innerHTML = `<p class="text-green-600">Accepted: ${data.accepted}, Deduped: ${data.deduped}, Updated: ${data.updated}, Rejected: ${data.rejected}</p>`;
+            } catch (e) {
+                resultDiv.innerHTML = `<p class="text-red-600">Error: ${e.message}</p>`;
+            }
+        }
+
+        async function getStats() {
+            const machineId = document.getElementById('machineId').value;
+            const start = new Date(document.getElementById('startTime').value).toISOString();
+            const end = new Date(document.getElementById('endTime').value).toISOString();
+            const resultDiv = document.getElementById('statsResult');
+
+            try {
+                const response = await fetch(`/stats?machineId=${machineId}&start=${start}&end=${end}`);
+                const data = await response.json();
+                
+                document.getElementById('resEvents').innerText = data.eventsCount;
+                document.getElementById('resDefects').innerText = data.defectsCount;
+                document.getElementById('resRate').innerText = data.avgDefectRate;
+                document.getElementById('resStatus').innerText = data.status;
+                document.getElementById('resStatus').className = data.status === 'Healthy' ? 'font-bold text-green-600' : 'font-bold text-red-600';
+                
+                resultDiv.classList.remove('hidden');
+            } catch (e) {
+                alert('Error fetching stats: ' + e.message);
+            }
+        }
+    </script>
+</body>
+</html>
